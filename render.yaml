@@ -1,0 +1,18 @@
+# Optional free staging only. Before public use, verify resource and persistent-storage needs.
+services:
+  - type: web
+    name: thinkbeyond-find-clients-staging
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /live
+    envVars:
+      - key: TB_GATEWAY_KEY
+        generateValue: true
+      - key: TB_PUBLIC_USE_AUTHORIZED
+        value: "no"
+      - key: TB_GLOBAL_DAILY_LIMIT
+        value: "5"
+      - key: TB_SESSION_DAILY_LIMIT
+        value: "2"

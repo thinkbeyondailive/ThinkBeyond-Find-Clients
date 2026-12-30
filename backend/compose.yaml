@@ -1,0 +1,18 @@
+services:
+  find-clients:
+    build: .
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 25s
+    environment:
+      TB_GATEWAY_KEY: ${TB_GATEWAY_KEY:?Set a random shared secret}
+      TB_PUBLIC_USE_AUTHORIZED: ${TB_PUBLIC_USE_AUTHORIZED:-no}
+      TB_GLOBAL_DAILY_LIMIT: ${TB_GLOBAL_DAILY_LIMIT:-20}
+      TB_SESSION_DAILY_LIMIT: ${TB_SESSION_DAILY_LIMIT:-3}
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - scraper_data:/data
+    shm_size: 512m
+volumes:
+  scraper_data:
