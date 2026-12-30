@@ -32,6 +32,9 @@ A server is necessary for this original engine. There is **no server provisioned
 4. Verify the gateway's assigned HTTPS URL, certificate and authenticated `/health` response. Do not publish port 8080 or forward any engine API directly. A no-auth `/live` endpoint is only a process liveness probe; it reveals no records.
 5. In an isolated Worker preview/version, configure the integration as below. Run a small permitted test search, verify it finishes, view results, export, and test a different browser session. Measure memory, CPU, delays and disk persistence. If free host cannot handle Chrome, stop and report; do not upgrade or add billing without permission. Staging tests may lose jobs on idle/restart.
 
+### Optional isolated Render staging UI
+Set `TB_STAGING_UI=yes` and `TB_STAGING_ORIGIN` to the exact Render HTTPS origin with no trailing slash. This serves the same dashboard at `/find-clients` without changing the storefront or copying the backend key to a separate service. Same-origin session cookies and the gateway quotas isolate jobs. This publicly reachable, limited test page is not production; disable the flag once testing is finished. The bundled staging assets are copies of the storefront dashboard, with return links to the live store and a staging notice.
+
 ### Step B — durable production server (only after staging passes)
 Use a server/container with HTTPS, persistent volume mounted at `/data`, sufficient Chromium memory, no private network/metadata access from the browser, and appropriately configured request rate controls. Start using the supplied Dockerfile and compose file. The Compose mapping binds only on host loopback; use an operator-configured TLS reverse proxy. Keep the engine API loopback-only. A production resource plan must be verified as free if zero spending is required. Do not advertise unlimited/free-forever service.
 

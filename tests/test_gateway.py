@@ -65,4 +65,37 @@ class GatewayTest(unittest.TestCase):
     def test_data_bounds(self):
         out=sanitize_rows([{'title':'x'*9000,'emails':'y'*9000,'private':'x'}]*1000)
         self.assertLessEqual(len(out),500);self.assertEqual(len(out[0]['title']),2000);self.assertNotIn('private',out[0])
+class StagingTest(GatewayTest):
+    def setUp(self):
+        super().setUp()
+        self.server.staging_root=root/'backend/staging'
+        self.server.staging_origin='https://test.example'
+    def browser(self,path,method='GET',cookie=None,origin='https://test.example',body=None):
+        h={"Origin":origin}
+        if cookie:h['Cookie']=cookie
+        if body is not None:h['Content-Type']='application/json';body=json.dumps(body).encode()
+        r=urllib.request.Request(self.url+path,method=method,headers=h,data=body)
+        try:
+            with urllib.request.urlopen(r,timeout=5) as response:return response.status,response.read(),response.headers
+        except urllib.error.HTTPError as e:return e.code,e.read(),e.headers
+    def test_staging_end_to_end(self):
+        status,raw,h=self.browser('/find-clients')
+        self.assertEqual(status,200);self.assertIn(b'BUSINESS STUDIO',raw);self.assertNotIn(self.secret.encode(),raw)
+        self.assertIn('HttpOnly',h['Set-Cookie']);self.assertIn('SameSite=Strict',h['Set-Cookie']);self.assertIn('Secure',h['Set-Cookie'])
+        cookie=h['Set-Cookie'].split(';')[0]
+        self.assertTrue(json.loads(self.browser('/api/find-clients/status',cookie=cookie)[1])['ready'])
+        self.assertEqual(self.browser('/api/find-clients/jobs','POST',cookie,origin='https://evil.example',body=self.data)[0],403)
+        code,body,_=self.browser('/api/find-clients/jobs','POST',cookie,body=self.data)
+        self.assertEqual(code,201);jid=json.loads(body)['id']
+        code,body,_=self.browser('/api/find-clients/jobs/'+jid+'/results',cookie=cookie)
+        self.assertEqual(code,200);self.assertEqual(json.loads(body)['rows'][0]['title'],'TEST FIXTURE')
+        self.assertEqual(self.browser('/api/find-clients/jobs/'+jid+'/results')[0],404)
+        self.assertEqual(self.browser('/jobs')[0],401)
+        self.assertEqual(self.browser('/api/find-clients/health')[0],404)
+        self.assertEqual(self.browser('/find-clients/source.zip',cookie=cookie)[:2],(200,b'fixture'))
+        self.assertEqual(self.browser('/studio/find-clients/v2.js',cookie=cookie)[0],200)
+        self.assertEqual(self.browser('/api/find-clients/jobs/'+jid,'DELETE',cookie)[0],200)
+    def test_staging_disabled(self):
+        self.server.staging_origin=None
+        self.assertEqual(self.browser('/find-clients')[0],401)
 if __name__=='__main__':unittest.main()

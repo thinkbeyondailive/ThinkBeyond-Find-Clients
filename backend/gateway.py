@@ -9,6 +9,7 @@ import os
 from contextlib import contextmanager
 from pathlib import Path
 import re
+import secrets
 import sqlite3
 import threading
 import time
@@ -225,6 +226,56 @@ class Handler(BaseHTTPRequestHandler):
     protocol_version="HTTP/1.0"
     timeout=25
     def log_message(self, *args):pass
+    def end_headers(self):
+        if getattr(self, "_stage_response", False):
+            self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-src https://www.google.com/maps/embed; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'")
+            self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+            self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+            if getattr(self, "_stage_cookie", None):
+                self.send_header("Set-Cookie", "__Host-tbfc="+self._stage_cookie+"; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=604800")
+        super().end_headers()
+    def staging_route(self, parsed):
+        """Optional Render-only browser facade. Shares exactly the same gateway and global quota."""
+        root=self.server.staging_root
+        origin=self.server.staging_origin
+        if not root or not origin:return False,None
+        path=parsed.path;method=self.command
+        assets={"/find-clients":("find-clients.html","text/html"),"/studio/find-clients/v2.css":("find-clients.css","text/css"),"/studio/find-clients/v2.js":("find-clients.js","application/javascript")}
+        if path not in assets and path not in ("/","/find-clients/source.zip") and not path.startswith("/api/find-clients/"):
+            return False,None
+        self._stage_response=True
+        match=re.search(r"(?:^|;\s*)__Host-tbfc=([a-f0-9]{64})(?:;|$)",self.headers.get("Cookie",""))
+        session=match.group(1) if match else secrets.token_hex(32)
+        if not match:self._stage_cookie=session
+        if path=="/":
+            if method!="GET":raise Problem(405,"Method not allowed.")
+            self.send_response(302);self.send_header("Location","/find-clients");self.send_header("Cache-Control","no-store");self.end_headers()
+            return True,None
+        if path in assets:
+            if method!="GET":raise Problem(405,"Method not allowed.")
+            name,mime=assets[path];raw=(root/name).read_bytes()
+            self.send_response(200);self.send_header("Content-Type",mime+"; charset=utf-8");self.send_header("Content-Length",str(len(raw)));self.send_header("Cache-Control","no-store");self.send_header("X-Content-Type-Options","nosniff");self.end_headers();self.wfile.write(raw)
+            return True,None
+        if path=="/find-clients/source.zip":
+            if method!="GET":raise Problem(405,"Method not allowed.")
+            route="/source"
+        else:
+            route=path[len("/api/find-clients"):]
+            if route=="/status" and method=="GET":route="/health"
+            elif route=="/cities" and method=="GET":route+="?"+parsed.query
+            elif route=="/jobs" and method in ("GET","POST"):pass
+            elif re.fullmatch(r"/jobs/[a-f0-9-]{36}",route) and method in ("GET","DELETE"):pass
+            elif re.fullmatch(r"/jobs/[a-f0-9-]{36}/results",route) and method=="GET":pass
+            else:raise Problem(404,"Not found.")
+            if method in ("POST","DELETE") and self.headers.get("Origin")!=origin:
+                raise Problem(403,"Same-origin request required.")
+        # Only the explicitly whitelisted facade routes receive trusted internal headers.
+        for field in ("Authorization","X-TB-Session"):
+            del self.headers[field]
+        self.headers["Authorization"]="Bearer "+self.server.gateway.key
+        self.headers["X-TB-Session"]=session
+        self.path=route
+        return True,self.route()
     def send_json(self,status,data):
         raw=json.dumps(data,ensure_ascii=False).encode()
         self.send_response(status);self.send_header("Content-Type","application/json; charset=utf-8")
@@ -242,6 +293,8 @@ class Handler(BaseHTTPRequestHandler):
         g=self.server.gateway
         # Host health probe exposes no engine status, data, environment or secrets.
         if self.command=="GET" and self.path=="/live":return 200,{"live":True}
+        handled,result=self.staging_route(urllib.parse.urlsplit(self.path))
+        if handled:return result
         auth=self.headers.get("Authorization","")
         if not hmac.compare_digest(auth.encode("utf-8"),("Bearer "+g.key).encode("utf-8")):
             raise Problem(401,"Unauthorized.")
@@ -285,8 +338,10 @@ class Handler(BaseHTTPRequestHandler):
             except OSError:pass
     do_GET=do_POST=do_DELETE=handle_route
 
-def make_server(host,port,gateway):
+def make_server(host,port,gateway,staging_root=None,staging_origin=None):
     server=ThreadingHTTPServer((host,port),Handler);server.daemon_threads=True;server.gateway=gateway
+    server.staging_root=Path(staging_root) if staging_root else None
+    server.staging_origin=staging_origin
     return server
 
 def main():
@@ -303,7 +358,9 @@ def main():
             except (Problem,sqlite3.Error):pass
             time.sleep(300)
     threading.Thread(target=janitor,daemon=True).start()
-    server=make_server("0.0.0.0",int(os.environ.get("PORT","8787")),gateway)
+    server=make_server("0.0.0.0",int(os.environ.get("PORT","8787")),gateway,
+        Path(__file__).resolve().parent/"staging" if os.environ.get("TB_STAGING_UI")=="yes" else None,
+        os.environ.get("TB_STAGING_ORIGIN"))
     print("ThinkBeyond gateway ready; upstream engine remains loopback-only.",flush=True)
     try:server.serve_forever()
     finally:server.server_close()
