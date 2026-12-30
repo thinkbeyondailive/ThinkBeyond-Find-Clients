@@ -95,6 +95,18 @@ class StagingTest(GatewayTest):
         self.assertEqual(self.browser('/find-clients/source.zip',cookie=cookie)[:2],(200,b'fixture'))
         self.assertEqual(self.browser('/studio/find-clients/v2.js',cookie=cookie)[0],200)
         self.assertEqual(self.browser('/api/find-clients/jobs/'+jid,'DELETE',cookie)[0],200)
+    def test_local_download(self):
+        import zipfile,io
+        status,body,headers=self.browser('/download/thinkbeyond-ai-lead-scraper.zip')
+        self.assertEqual(status,200);self.assertEqual(headers['Content-Type'],'application/zip')
+        self.assertIn('ThinkBeyond-AI-Lead-Scraper.zip',headers['Content-Disposition'])
+        self.assertEqual(int(headers['Content-Length']),len(body))
+        with zipfile.ZipFile(io.BytesIO(body)) as z:
+            self.assertIsNone(z.testzip())
+            self.assertIn('ThinkBeyond-AI-Lead-Scraper/01-Start.cmd',z.namelist())
+            self.assertIn('ThinkBeyond-AI-Lead-Scraper/upstream/engine/thinkbeyond_viewer.py',z.namelist())
+            self.assertFalse(any('.engine/' in n or '__pycache__' in n or n.endswith('/.env') for n in z.namelist()))
+        self.assertIn(b'Download ThinkBeyond AI Lead Scraper',self.browser('/find-clients')[1])
     def test_staging_disabled(self):
         self.server.staging_origin=None
         self.assertEqual(self.browser('/find-clients')[0],401)

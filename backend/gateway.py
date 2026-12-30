@@ -293,6 +293,20 @@ class Handler(BaseHTTPRequestHandler):
         g=self.server.gateway
         # Host health probe exposes no engine status, data, environment or secrets.
         if self.command=="GET" and self.path=="/live":return 200,{"live":True}
+        if urllib.parse.urlsplit(self.path).path=="/download/thinkbeyond-ai-lead-scraper.zip":
+            if self.command!="GET":raise Problem(405,"Method not allowed.")
+            archive=self.server.local_zip
+            if not archive or not archive.is_file():raise Problem(404,"Local edition unavailable.")
+            self.send_response(200)
+            self.send_header("Content-Type","application/zip")
+            self.send_header("Content-Disposition",'attachment; filename="ThinkBeyond-AI-Lead-Scraper.zip"')
+            self.send_header("Content-Length",str(archive.stat().st_size))
+            self.send_header("Cache-Control","public,max-age=3600")
+            self.send_header("X-Content-Type-Options","nosniff")
+            self.end_headers()
+            with archive.open("rb") as f:
+                while chunk:=f.read(65536):self.wfile.write(chunk)
+            return None
         handled,result=self.staging_route(urllib.parse.urlsplit(self.path))
         if handled:return result
         auth=self.headers.get("Authorization","")
@@ -342,6 +356,7 @@ def make_server(host,port,gateway,staging_root=None,staging_origin=None):
     server=ThreadingHTTPServer((host,port),Handler);server.daemon_threads=True;server.gateway=gateway
     server.staging_root=Path(staging_root) if staging_root else None
     server.staging_origin=staging_origin
+    server.local_zip=Path(__file__).resolve().parent/"staging"/"ThinkBeyond-AI-Lead-Scraper.zip"
     return server
 
 def main():

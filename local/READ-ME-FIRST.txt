@@ -1,0 +1,52 @@
+THINKBEYOND AI LEAD SCRAPER
+Windows local edition | Google Maps Scraper Kit v2.5.2 + ThinkBeyond viewer
+
+QUICK START
+1. Download the ZIP and right-click it in Downloads > Extract All.
+   Extract to a normal folder, e.g. C:\ThinkBeyond\LeadScraper.
+   Do not run from inside the ZIP viewer.
+2. Install Python 3.9 or newer if it is not already installed:
+   https://www.python.org/downloads/windows/
+   Select "Add Python to PATH" if the installer offers it.
+   Install Google Chrome (https://www.google.com/chrome/) or use Microsoft
+   Edge if installed. No VS Code, Docker, API billing or GitHub account needed.
+3. Open the extracted ThinkBeyond-AI-Lead-Scraper folder.
+   Double-click 01-Start.cmd. Review the source and type y, then Enter.
+   The package already includes the full engine and viewer; no setup download.
+   If a compatible browser is missing, the engine may download Chrome for
+   Testing. Follow its messages. Keep the computer connected to the internet.
+4. Your browser should open http://127.0.0.1:8080 automatically. If not, copy
+   that address into Chrome or Edge. Keep your computer on while searching.
+5. Under What, enter the business type; under Where, enter the location.
+   Select the available options, click Start scraping and wait for results.
+6. Click View results in Jobs. Filter the list, select a business, inspect
+   the available details, or click Open in Google Maps. To show the Google
+   map inside the page, use Share > Embed a map > Copy HTML on Google Maps
+   and paste the embed code into the map field.
+7. Export CSV or JSON. Open CSV with a spreadsheet app, or in Google Sheets
+   use File > Import > Upload; set phone columns to plain text when needed.
+8. When finished, double-click 02-Stop.cmd. To check it, use 03-Status.cmd.
+   Next time, simply open the same folder and double-click 01-Start.cmd.
+
+LOCAL USAGE
+There is no ThinkBeyond online daily quota in the local edition. Actual speed,
+results, coverage and availability depend on your computer, internet, Google
+Maps availability and applicable data-source limits. Use authorized data only;
+respect privacy, opt-outs, and platform terms. Do not expose the local server
+to the internet. No existing search data or credentials are included.
+Local job data is kept in upstream\.engine. Keep the folder to retain history.
+Do not delete that folder unless you want to remove the data.
+
+IF IT DOES NOT OPEN
+Install Python/Chrome if missing, close and open the launcher again.
+Run 03-Status.cmd; read the console. If port 8080 is in use, shut down
+the other local scraper before restarting. For other troubleshooting consult
+upstream\SETUP.md. The exact bundled engine is included for inspection.
+The packaging was tested with offline checks, not on every Windows PC.
+
+SOURCE / LICENCE
+Based on Google Maps Scraper Kit: https://github.com/Mahanaicoach/google-maps-scraper-kit
+Distributed under AGPL-3.0 (see LICENSE and upstream\CREDITS.md).
+Includes launcher and complete modified engine source. The local viewer is
+a ThinkBeyond customization; original upstream credits and notices remain.
+Google Maps terms: https://www.google.com/help/terms_maps/

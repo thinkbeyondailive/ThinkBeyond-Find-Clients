@@ -53,6 +53,9 @@ A platform-managed Docker image launches `start.py`, supervises the exact upstre
 3. Run isolated end-to-end tests, including real authorized search, quota limit, Google Maps location links, inline iframe and CSV, mobile layout, existing store links, pricing and checkout, server restart and ownership persistence, and source ZIP download.
 4. Verify production persistent storage, egress restrictions, quotas, privacy and service availability; publish the new version only once the owner has reviewed the result. Keep rollback version ready. Failure: disable `FIND_CLIENTS_ENABLED` or roll back. Other store routes remain unchanged by the overlay.
 
+## Local Windows edition
+The local ZIP is served at `/download/thinkbeyond-ai-lead-scraper.zip`. It contains the complete version-pinned kit, the tested ThinkBeyond viewer, simple Windows start/stop/status launchers, documentation and AGPL source. There is no web-gateway quota in the local edition. Real-world data-source limits and computer performance still apply. Regenerate it using `python build_local.py` before creating the corresponding source archive.
+
 ## Build and test
 
 - `store/find-clients.html/css/js` are the dashboard source.
